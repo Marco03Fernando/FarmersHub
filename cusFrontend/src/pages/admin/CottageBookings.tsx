@@ -9,7 +9,11 @@ import { useToast } from "@/hooks/use-toast";
 interface Booking {
   _id: string;
   cottageName: string;
-  userId: string;
+  userId: {
+    _id: string;
+    fullName: string;
+    email: string;
+  };
   checkIn: string;
   checkOut: string;
   guests: number;
@@ -100,6 +104,9 @@ const CottageBookings = () => {
                 </h3>
                 <p className="text-sm text-muted-foreground">
                 Booking #{booking._id}
+                </p>
+                <p className="text-sm font-medium text-primary">
+                Customer: {booking.userId?.fullName || 'Unknown Customer'}
                 </p>
             </div>
             <Badge

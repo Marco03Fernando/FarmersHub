@@ -28,6 +28,8 @@ const CustomerLoginPage = () => {
         navigate("/student/dashboard", { replace: true });
       } else if (user.role === 'employee') {
         navigate("/employee/profile", { replace: true });
+      } else if (user.role === 'customer') {
+        navigate("/profile", { replace: true });
       } else {
         navigate("/", { replace: true });
       }

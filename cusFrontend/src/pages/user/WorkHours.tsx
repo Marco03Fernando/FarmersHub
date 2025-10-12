@@ -327,9 +327,6 @@ export default function EmployeeWorkHours() {
                     Date
                   </th>
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground">
-                    Time
-                  </th>
-                  <th className="text-left py-3 px-4 font-medium text-muted-foreground">
                     Hours
                   </th>
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground">
@@ -348,11 +345,6 @@ export default function EmployeeWorkHours() {
                   >
                     <td className="py-3 px-4 font-medium text-foreground">
                       {new Date(entry.date).toLocaleDateString()}
-                    </td>
-                    <td className="py-3 px-4 text-muted-foreground">
-                      {entry.startTime || "—"}
-                      {entry.startTime ? " - " : ""}
-                      {entry.endTime || "—"}
                     </td>
                     <td className="py-3 px-4 text-foreground">
                       {entry.hours.toFixed(1)}h
@@ -376,7 +368,7 @@ export default function EmployeeWorkHours() {
                 {workEntries.length === 0 && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={4}
                       className="py-8 px-4 text-center text-muted-foreground"
                     >
                       No work entries logged yet

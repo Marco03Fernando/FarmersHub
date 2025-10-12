@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 interface Booking {
@@ -43,13 +45,24 @@ const formatStatus = (status: string) =>
 
 const MyBookings = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchBookings = async () => {
     try {
+      if (!user?.id) {
+        toast({
+          title: 'Error',
+          description: 'Please login to view your bookings',
+          variant: 'destructive',
+        });
+        return;
+      }
+
       setLoading(true);
-      const res = await axios.get('http://localhost:8070/api/bookings');
+      const res = await axios.get(`http://localhost:8070/api/bookings/user/${user.id}`);
       if (res.data.success) {
         setBookings(res.data.data);
       } else {
@@ -120,10 +133,16 @@ const MyBookings = () => {
             <h2 className="text-3xl font-bold text-primary mb-4">
               No Bookings Yet
             </h2>
-            <p className="text-lg text-muted-foreground">
+            <p className="text-lg text-muted-foreground mb-6">
               You haven't made any cottage bookings yet. Browse our cottages to
               book your stay.
             </p>
+            <Button 
+              onClick={() => navigate('/cottages')}
+              className="bg-primary hover:bg-primary/90"
+            >
+              Browse Cottages
+            </Button>
           </div>
         </div>
       </div>

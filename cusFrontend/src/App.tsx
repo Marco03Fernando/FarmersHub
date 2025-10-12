@@ -209,8 +209,8 @@ function AppRoutes() {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <CartProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <CartProvider>
           <SidebarProvider>
             <Toaster />
             <Sonner />
@@ -223,8 +223,8 @@ const App = () => (
               <AppRoutes />
             </BrowserRouter>
           </SidebarProvider>
-        </AuthProvider>
-      </CartProvider>
+        </CartProvider>
+      </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );

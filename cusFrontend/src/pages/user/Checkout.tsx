@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CreditCard, MapPin, Ticket, X } from 'lucide-react';
+import { CreditCard, MapPin, Ticket, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { useCart } from '@/contexts/CartContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 
 interface CustomerInfo {
@@ -23,38 +24,39 @@ interface CustomerInfo {
 const Checkout = () => {
   const navigate = useNavigate();
   const { cart, getCartTotal, clearCart } = useCart();
+  const { user } = useAuth();
   const { toast } = useToast();
 
-  const HARDCODED_CUSTOMER_INFO: CustomerInfo = {
-    name: "Sanuda Rusara",
-    email: "sanudarusara@gmail.com",
-    phone: "071 326 0853",
-    address: "Maspotha, Kurunegala, Sri Lanka",
-    deliveryInstructions: "",
-  };
-
-  const [customerInfo, setCustomerInfo] = useState<CustomerInfo>(HARDCODED_CUSTOMER_INFO);
+  // Initialize with user data
+  const [customerInfo, setCustomerInfo] = useState<CustomerInfo>({
+    name: user?.fullName || user?.name || '',
+    email: user?.email || '',
+    phone: '',
+    address: '',
+    deliveryInstructions: '',
+  });
+  
   const [paymentMethod, setPaymentMethod] = useState('cod');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   
   // Coupon state
   const [availableCoupons, setAvailableCoupons] = useState<any[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<any>(null);
   const [loadingCoupons, setLoadingCoupons] = useState(false);
-  
-  // Hardcoded customer ID for now (should come from auth context)
-  const CUSTOMER_ID = "68d75d33566c5aa39dbd99b4";
 
   const handleInputChange = (field: keyof CustomerInfo, value: string) => {
     setCustomerInfo(prev => ({ ...prev, [field]: value }));
   };
 
   const fetchApprovedRefunds = async () => {
+    if (!user?.id) return;
+    
     try {
       setLoadingCoupons(true);
       const API_BASE = import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "") : "http://localhost:8070";
       // Use availableOnly=true to get only unused approved refunds
-      const response = await fetch(`${API_BASE}/api/refunds/customer/${CUSTOMER_ID}?availableOnly=true`);
+      const response = await fetch(`${API_BASE}/api/refunds/customer/${user.id}?availableOnly=true`);
       const json = await response.json();
       
       if (json.success && Array.isArray(json.data)) {
@@ -87,8 +89,22 @@ const Checkout = () => {
   };
 
   useEffect(() => {
-    fetchApprovedRefunds();
-  }, []);
+    // Initialize data when user becomes available
+    if (user?.id) {
+      // Update customer info with user data
+      setCustomerInfo(prev => ({
+        ...prev,
+        name: user.fullName || user.name || prev.name,
+        email: user.email || prev.email,
+      }));
+      
+      fetchApprovedRefunds();
+      setIsLoading(false);
+    } else if (user === null) {
+      // User is explicitly null (not authenticated)
+      setIsLoading(false);
+    }
+  }, [user]);
 
   const calculateDiscount = () => {
     return selectedCoupon ? selectedCoupon.amount : 0;
@@ -126,6 +142,7 @@ const Checkout = () => {
     try {
       if (paymentMethod === 'cod') {
         const orderPayload = {
+          customerId: user.id,  // ✅ Add actual customer ID
           date: new Date().toISOString().split('T')[0],
           items: cart,
           total: calculateFinalTotal(),
@@ -172,7 +189,7 @@ const Checkout = () => {
           setSelectedCoupon(null);
         }
         
-        clearCart();
+        await clearCart();
         navigate('/orders');
       } else {
         // Card / Online → handled in Payment.tsx
@@ -199,9 +216,21 @@ const Checkout = () => {
     }
   };
 
+  // Show loading state while waiting for authentication or cart data
+  if (isLoading || !user) {
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="flex items-center space-x-2">
+          <Loader2 className="h-6 w-6 animate-spin" />
+          <p>Loading checkout...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (cart.length === 0) {
     return (
-      <div className="min-h-screen bg-red-500 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-nature flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardContent className="text-center p-8">
             <h2 className="text-2xl font-bold text-primary mb-4">Cart is Empty</h2>

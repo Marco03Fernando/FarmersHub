@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Order = require("../../models/Customer/Order");
+const Customer = require("../../models/Customer/Customer");
 const PDFDocument = require("pdfkit");
 
 // Hardcoded userId for testing (replace once auth is set up)
@@ -8,9 +9,20 @@ const TEST_USER_ID = "68d75d33566c5aa39dbd99b4"; // make sure this exists in you
 // Create a new order
 const createOrder = async (req, res) => {
   try {
-    const { items, total, subtotal, discount, couponUsed, status, paymentStatus, customerInfo, deliveryInstructions } = req.body;
+    const { customerId, items, total, subtotal, discount, couponUsed, status, paymentStatus, customerInfo, deliveryInstructions } = req.body;
 
-    const customerId = TEST_USER_ID; // hardcoded for now
+    // Validate customer ID is provided
+    if (!customerId) {
+      return res.status(400).json({ success: false, message: "Customer ID is required" });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(customerId)) {
+      return res.status(400).json({ success: false, message: "Invalid customer ID format" });
+    }
+
+    // Check if customer exists
+    const customer = await Customer.findById(customerId);
+    console.log("Creating order for customer:", customer ? customer.fullName : "Customer not found");
 
     const newOrder = new Order({
       customerId,
@@ -38,7 +50,14 @@ const createOrder = async (req, res) => {
 // Get all orders
 const getAllOrders = async (req, res) => {
   try {
-    const orders = await Order.find().populate("customerId", "name email");
+    console.log("Admin requesting all orders...");
+    const orders = await Order.find().populate("customerId", "fullName email");
+    console.log("Orders found:", orders.length);
+    if (orders.length > 0) {
+      console.log("First order sample:");
+      console.log("- customerId populated:", orders[0].customerId);
+      console.log("- customerInfo form data:", orders[0].customerInfo);
+    }
     res.status(200).json({ success: true, data: orders });
   } catch (error) {
     console.error("Error fetching orders:", error);
@@ -50,7 +69,7 @@ const getAllOrders = async (req, res) => {
 const getOrderById = async (req, res) => {
   const { id } = req.params;
   try {
-    const order = await Order.findById(id).populate("customerId", "name email");
+    const order = await Order.findById(id).populate("customerId", "fullName email");
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
@@ -88,7 +107,7 @@ const getCustomerOrders = async (req, res) => {
 // Update an order (status, items, etc.)
 const updateOrder = async (req, res) => {
   const { id } = req.params;
-  const { status, items, total, customerInfo, deliveryInstructions } = req.body;
+  const { status, items, total, customerInfo, deliveryInstructions, paymentStatus } = req.body;
 
   try {
     const order = await Order.findById(id);
@@ -102,6 +121,7 @@ const updateOrder = async (req, res) => {
     if (total) order.total = total;
     if (customerInfo) order.customerInfo = customerInfo;
     if (deliveryInstructions) order.deliveryInstructions = deliveryInstructions;
+    if (paymentStatus) order.paymentStatus = paymentStatus;
 
     await order.save();
     res.status(200).json({ success: true, data: order });

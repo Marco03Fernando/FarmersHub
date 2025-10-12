@@ -91,6 +91,19 @@ app.use("/api/auth/employee", (req, res, next) => {
   next();
 });
 
+//endpoint for employee profile management
+app.use("/api/employee", (req, res, next) => {
+  const { protectEmployee } = require("./middleware/employeeAuthMiddleware");
+  const { updateEmployeeProfile } = require("./controllers/Employee/employeeController");
+  
+  if (req.path === '/profile' && req.method === 'PUT') {
+    return protectEmployee(req, res, () => {
+      updateEmployeeProfile(req, res);
+    });
+  }
+  next();
+});
+
 //endpoint for student authentication
 app.use("/api/student/auth", require("./routes/Student/studentAuthRoutes"));
 

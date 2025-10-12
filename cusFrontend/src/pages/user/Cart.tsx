@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, Trash2, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCart } from '@/contexts/CartContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import axios from 'axios';
 
@@ -23,14 +24,26 @@ interface BackendCartItem {
 
 const Cart = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [cart, setCart] = useState<BackendCartItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!user) {
+      navigate('/auth/login');
+      return;
+    }
+  }, [user, navigate]);
+
   // Fetch cart items from backend
   const fetchCart = async () => {
+    if (!user?.id) return;
+    
     try {
       setLoading(true);
-      const response = await axios.get('http://localhost:8070/api/cart');
+      const response = await axios.get(`http://localhost:8070/api/cart/user/${user.id}`);
       if (response.data.success) {
         setCart(response.data.data);
       } else {
@@ -45,8 +58,10 @@ const Cart = () => {
   };
 
   useEffect(() => {
-    fetchCart();
-  }, []);
+    if (user) {
+      fetchCart();
+    }
+  }, [user]);
 
   // Update quantity
   const handleUpdateQuantity = async (itemId: string, newQuantity: number) => {
@@ -61,12 +76,19 @@ const Cart = () => {
         return;
       }
 
-      const response = await axios.put(`http://localhost:8070/api/cart/${itemId}`, { quantity: newQuantity });
+      const response = await axios.put(`http://localhost:8070/api/cart/${itemId}`, { 
+        quantity: newQuantity 
+      });
       if (response.data.success) {
         setCart(cart.map((item) => (item._id === itemId ? { ...item, quantity: newQuantity } : item)));
       }
     } catch (error) {
       console.error('Error updating cart item:', error);
+      toast({
+        title: "Update Failed",
+        description: "Failed to update item quantity. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -105,7 +127,7 @@ const Cart = () => {
             <p className="text-lg text-muted-foreground mb-8">
               Looks like you haven't added anything to your cart yet.
             </p>
-            <Link to="/">
+            <Link to="/marketplace">
               <Button size="lg">Continue Shopping</Button>
             </Link>
           </div>

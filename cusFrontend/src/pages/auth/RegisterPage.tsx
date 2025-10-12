@@ -12,6 +12,7 @@ import { Sprout, Eye, EyeOff, Loader2, CheckCircle } from "lucide-react";
 import Navigation from "@/components/Navigation";
 
 const RegisterPage = () => {
+  const [registrationType, setRegistrationType] = useState(""); // "customer" or "student"
   const [formData, setFormData] = useState({
     first_name: "",
     last_name: "",
@@ -19,7 +20,6 @@ const RegisterPage = () => {
     password: "",
     confirmPassword: "",
     contact: "",
-    course: "",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -27,17 +27,6 @@ const RegisterPage = () => {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [agreeToTerms, setAgreeToTerms] = useState(false);
-
-  const courses = [
-    "Sustainable Agriculture",
-    "Organic Farming",
-    "Crop Management",
-    "Livestock Management",
-    "Agricultural Technology",
-    "Farm Business Management",
-    "Soil Science & Nutrition",
-    "Pest & Disease Management",
-  ];
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -48,15 +37,8 @@ const RegisterPage = () => {
     if (error) setError("");
   };
 
-  const handleCourseChange = (value: string) => {
-    setFormData({
-      ...formData,
-      course: value,
-    });
-    if (error) setError("");
-  };
-
   const validateForm = () => {
+    if (!registrationType) return "Please select registration type";
     if (!formData.first_name.trim()) return "First name is required";
     if (!formData.last_name.trim()) return "Last name is required";
     if (!formData.email.trim()) return "Email is required";
@@ -64,7 +46,6 @@ const RegisterPage = () => {
     if (formData.password.length < 6) return "Password must be at least 6 characters";
     if (formData.password !== formData.confirmPassword) return "Passwords do not match";
     if (!formData.contact.trim()) return "Contact number is required";
-    if (!formData.course) return "Please select a course";
     if (!agreeToTerms) return "Please agree to the terms and conditions";
     return null;
   };
@@ -82,19 +63,35 @@ const RegisterPage = () => {
     setIsLoading(true);
 
     try {
-      // Call the correct customer registration endpoint
-      const response = await fetch("http://localhost:8070/api/customers/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      let apiUrl = "";
+      let requestBody = {};
+
+      if (registrationType === "customer") {
+        apiUrl = "http://localhost:8070/api/customer/auth/register";
+        requestBody = {
           fullName: `${formData.first_name} ${formData.last_name}`,
           email: formData.email,
           password: formData.password,
           phone: formData.contact,
-          bio: `Interested in ${formData.course}`,
-        }),
+          bio: "Customer account",
+        };
+      } else if (registrationType === "student") {
+        apiUrl = "http://localhost:8070/api/student/auth/register";
+        requestBody = {
+          first_name: formData.first_name,
+          last_name: formData.last_name,
+          email: formData.email,
+          password: formData.password,
+          contact: formData.contact,
+        };
+      }
+
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestBody),
         credentials: "include",
       });
 
@@ -108,7 +105,7 @@ const RegisterPage = () => {
       // Optionally redirect to login page after a delay
       setTimeout(() => {
         window.location.href = "/auth/login";
-      }, 2000);
+      }, 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred during registration");
     } finally {
@@ -128,7 +125,7 @@ const RegisterPage = () => {
               </div>
               <h2 className="text-2xl font-bold text-foreground mb-2">Registration Successful!</h2>
               <p className="text-muted-foreground mb-6">
-                Welcome to FarmerHub! Your account has been created successfully.
+                Welcome to FarmerHub! Your {registrationType} account has been created successfully.
               </p>
               <Link to="/auth/login">
                 <Button className="w-full">
@@ -162,7 +159,7 @@ const RegisterPage = () => {
             <CardHeader className="space-y-1 text-center">
               <CardTitle className="text-2xl font-bold text-foreground">Create Account</CardTitle>
               <CardDescription className="text-muted-foreground">
-                Join our community of successful farmers
+                Join our community as a customer or student
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -241,19 +238,16 @@ const RegisterPage = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="course" className="text-foreground font-medium">
-                  Course Interest
+                <Label htmlFor="registrationType" className="text-foreground font-medium">
+                  Registration Type
                 </Label>
-                <Select value={formData.course} onValueChange={handleCourseChange}>
+                <Select value={registrationType} onValueChange={setRegistrationType}>
                   <SelectTrigger className="h-11 border-border focus:border-primary focus:ring-primary/20">
-                    <SelectValue placeholder="Select a course" />
+                    <SelectValue placeholder="Select registration type" />
                   </SelectTrigger>
                   <SelectContent>
-                    {courses.map((course) => (
-                      <SelectItem key={course} value={course}>
-                        {course}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="customer">Customer Registration</SelectItem>
+                    <SelectItem value="student">Student Registration</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

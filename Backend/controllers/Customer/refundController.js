@@ -55,7 +55,7 @@ const getAllRefunds = async (req, res) => {
   try {
     const refunds = await Refund.find()
       .populate('orderId', 'date status')
-      .populate('customerId', 'name email')
+      .populate('customerId', 'fullName email')
       .sort({ createdAt: -1 });
 
     res.status(200).json({

@@ -6,7 +6,7 @@ const { createBooking, getBookings, getAllBookings, updateBooking, deleteBooking
 router.post("/", createBooking);
 
 // GET -> Get all bookings for the logged-in user
-router.get("/", getBookings);
+router.get("/user/:userId", getBookings);
 
 // For admin – get all bookings
 router.get("/all", getAllBookings);

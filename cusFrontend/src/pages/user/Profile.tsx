@@ -24,26 +24,63 @@ interface UserProfile {
 const Profile = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
 
-  // Hardcoded user data for now
+  // Initialize profile with logged-in user's data
   const [profile, setProfile] = useState<UserProfile>({
-    name: 'Sanuda Rusara',
-    email: 'sanudarusara@gmail.com',
-    phone: '071 326 0853',
-    address: 'Maspotha, Kurunegala, Sri Lanka',
-    bio: 'A Pure Nature Lover.',
+    name: user?.fullName || user?.name || '',
+    email: user?.email || '',
+    phone: '',
+    address: '',
+    bio: '',
   });
 
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [approvedRefunds, setApprovedRefunds] = useState<any[]>([]);
   const [loadingCoupons, setLoadingCoupons] = useState(false);
   const [showCouponsDialog, setShowCouponsDialog] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
 
-  // Hardcoded customer ID for now (should come from auth context)
-  const CUSTOMER_ID = "68d75d33566c5aa39dbd99b4";
+  // Use actual customer ID from auth context
+  const CUSTOMER_ID = user?.id;
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!user) {
+      navigate('/auth/login');
+      return;
+    }
+  }, [user, navigate]);
+
+  const fetchUserProfile = async () => {
+    if (!CUSTOMER_ID) return;
+    
+    try {
+      setIsLoadingProfile(true);
+      const API_BASE = import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "") : "http://localhost:8070";
+      const response = await fetch(`${API_BASE}/api/customers/${CUSTOMER_ID}`);
+      const json = await response.json();
+      
+      if (json.success && json.data) {
+        setProfile({
+          name: json.data.fullName || user?.fullName || user?.name || '',
+          email: json.data.email || user?.email || '',
+          phone: json.data.phone || '',
+          address: json.data.address || '',
+          bio: json.data.bio || '',
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching user profile:', error);
+      // Keep the profile data from auth context if backend fetch fails
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  };
 
   const fetchApprovedRefunds = async () => {
+    if (!CUSTOMER_ID) return;
+    
     try {
       setLoadingCoupons(true);
       const API_BASE = import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "") : "http://localhost:8070";
@@ -62,8 +99,22 @@ const Profile = () => {
   };
 
   useEffect(() => {
-    fetchApprovedRefunds();
-  }, []);
+    if (user) {
+      fetchUserProfile();
+      fetchApprovedRefunds();
+    }
+  }, [user]);
+
+  // Update profile state when user changes
+  useEffect(() => {
+    if (user) {
+      setProfile(prev => ({
+        ...prev,
+        name: user.fullName || user.name || prev.name,
+        email: user.email || prev.email,
+      }));
+    }
+  }, [user]);
 
   const handleProfileChange = (field: keyof UserProfile, value: string) => {
     setProfile(prev => ({ ...prev, [field]: value }));
@@ -81,17 +132,52 @@ const Profile = () => {
       return;
     }
 
+    if (!CUSTOMER_ID) {
+      toast({
+        title: "Error",
+        description: "User not found. Please log in again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsUpdatingProfile(true);
 
-    // Simulate profile update
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const API_BASE = import.meta.env.VITE_API_BASE_URL ? import.meta.env.VITE_API_BASE_URL.replace(/\/$/, "") : "http://localhost:8070";
+      const response = await fetch(`${API_BASE}/api/customers/${CUSTOMER_ID}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fullName: profile.name,
+          email: profile.email,
+          phone: profile.phone,
+          address: profile.address,
+          bio: profile.bio,
+        }),
+      });
 
-    toast({
-      title: "Profile Updated",
-      description: "Your profile information has been successfully updated.",
-    });
+      const json = await response.json();
 
-    setIsUpdatingProfile(false);
+      if (json.success) {
+        toast({
+          title: "Profile Updated",
+          description: "Your profile information has been successfully updated.",
+        });
+      } else {
+        throw new Error(json.message || 'Failed to update profile');
+      }
+    } catch (error) {
+      toast({
+        title: "Update Failed",
+        description: error instanceof Error ? error.message : "Failed to update profile. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdatingProfile(false);
+    }
   };
 
   const handleLogout = () => {
@@ -269,11 +355,11 @@ const Profile = () => {
                     <Button
                       variant="outline"
                       className="flex items-center justify-start p-4 h-auto hover:bg-primary/5 transition-colors"
-                      onClick={() => navigate('/feedbacks')}
+                      onClick={() => navigate('/feedback')}
                     >
                       <MessageCircle className="h-5 w-5 mr-3 text-primary" />
                       <div className="text-left">
-                        <div className="font-medium">My Feedbacks</div>
+                        <div className="font-medium">My Feedback</div>
                         <div className="text-xs text-muted-foreground">Manage reviews</div>
                       </div>
                     </Button>

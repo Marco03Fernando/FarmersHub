@@ -6,7 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { useCart, Product } from '@/contexts/CartContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 interface BackendProduct extends Product {
@@ -24,7 +26,9 @@ const Marketplace = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const { addToCart } = useCart();
+  const { user } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -56,30 +60,28 @@ const Marketplace = () => {
   });
 
   const handleAddToCart = async (product: BackendProduct) => {
-    try {
-      const response = await axios.post('http://localhost:8070/api/cart', {
-        productId: product._id,
-        quantity: 1,
+    // Check if user is authenticated
+    if (!user) {
+      toast({
+        title: 'Login Required',
+        description: 'Please log in to add items to your cart.',
+        variant: 'destructive',
       });
+      navigate('/auth/login');
+      return;
+    }
 
-      if (response.data.success) {
-        addToCart(product);
-        toast({
-          title: 'Added to cart',
-          description: `${product.name} has been added to your cart.`,
-        });
-      } else {
-        toast({
-          title: 'Failed to add',
-          description: `Could not add ${product.name} to the cart.`,
-          variant: 'destructive',
-        });
-      }
+    try {
+      await addToCart(product);
+      toast({
+        title: 'Added to cart',
+        description: `${product.name} has been added to your cart.`,
+      });
     } catch (error) {
       console.error('Add to cart error:', error);
       toast({
         title: 'Error',
-        description: `Error adding ${product.name} to cart.`,
+        description: `Error adding ${product.name} to cart. Please try again.`,
         variant: 'destructive',
       });
     }

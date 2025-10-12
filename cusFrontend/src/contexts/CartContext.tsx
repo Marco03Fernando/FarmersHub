@@ -1,6 +1,7 @@
 // src/contexts/CartContext.tsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
+import { useAuth } from './AuthContext';
 
 // Product type
 export interface Product {
@@ -15,6 +16,7 @@ export interface Product {
 // Cart item type
 export interface CartItem extends Product {
   quantity: number;
+  cartItemId?: string; // Backend cart item ID for API operations
 }
 
 // Cottage type
@@ -82,18 +84,22 @@ export const useCart = () => {
 };
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
 
-  // Fetch cart from backend on mount
+  // Fetch cart from backend when user is available
   useEffect(() => {
     const fetchCart = async () => {
+      if (!user?.id) return;
+      
       try {
-        const res = await axios.get('http://localhost:8070/api/cart');
+        const res = await axios.get(`http://localhost:8070/api/cart/user/${user.id}`);
         if (res.data.success) {
           const backendItems = res.data.data.map((item: any) => ({
             id: item.productId._id,
+            cartItemId: item._id, // Store the actual cart item ID
             name: item.productId.name,
             category: item.productId.category,
             price: item.productId.price,
@@ -108,44 +114,46 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
 
-    fetchCart();
-  }, []);
+    if (user) {
+      fetchCart();
+    } else {
+      setCart([]); // Clear cart if user is not authenticated
+    }
+  }, [user]);
 
   // Add product to cart
   const addToCart = async (product: Product) => {
+    if (!user?.id) {
+      console.error('User not authenticated');
+      throw new Error('User not authenticated');
+    }
+
     try {
+      console.log('Adding to cart:', { productId: (product as any)._id || product.id, userId: user.id });
+      
       await axios.post('http://localhost:8070/api/cart', {
         productId: // support backend objects that use _id
           // @ts-ignore allow either shape
           (product as any)._id || product.id,
         quantity: 1,
+        userId: user.id,
       });
 
-      const normalizedId = // prefer _id when provided
-        // @ts-ignore
-        (product as any)._id || product.id;
-
-      setCart(prevCart => {
-        const found = prevCart.find(item => item.id === normalizedId);
-        if (found) {
-          return prevCart.map(item =>
-            item.id === normalizedId ? { ...item, quantity: item.quantity + 1 } : item
-          );
-        }
-
-        // Normalize product shape for cart storage
-        const cartItem = {
-          id: normalizedId,
-          name: product.name,
-          category: product.category,
-          price: product.price,
-          image: product.image,
-          description: product.description || '',
-          quantity: 1,
-        } as CartItem;
-
-        return [...prevCart, cartItem];
-      });
+      // Refresh cart from backend to get proper cart item IDs
+      const res = await axios.get(`http://localhost:8070/api/cart/user/${user.id}`);
+      if (res.data.success) {
+        const backendItems = res.data.data.map((item: any) => ({
+          id: item.productId._id,
+          cartItemId: item._id, // Store the actual cart item ID
+          name: item.productId.name,
+          category: item.productId.category,
+          price: item.productId.price,
+          image: item.productId.image,
+          description: item.productId.description || '',
+          quantity: item.quantity,
+        }));
+        setCart(backendItems);
+      }
     } catch (error) {
       console.error('Error adding to cart:', error);
     }
@@ -153,11 +161,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Remove product from cart
   const removeFromCart = async (productId: string) => {
-    try {
-      const cartItem = cart.find(item => item.id === productId);
-      if (!cartItem) return;
+    if (!user?.id) return;
 
-      await axios.delete(`http://localhost:8070/api/cart/${cartItem.id}`);
+    try {
+      // Find cart item by product ID
+      const cartItem = cart.find(item => item.id === productId);
+      if (!cartItem || !cartItem.cartItemId) return;
+
+      await axios.delete(`http://localhost:8070/api/cart/${cartItem.cartItemId}`);
       setCart(prevCart => prevCart.filter(item => item.id !== productId));
     } catch (error) {
       console.error('Error removing from cart:', error);
@@ -167,7 +178,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Update quantity
   const updateQuantity = async (productId: string, quantity: number) => {
     const cartItem = cart.find(item => item.id === productId);
-    if (!cartItem) return;
+    if (!cartItem || !cartItem.cartItemId) return;
 
     if (quantity <= 0) {
       removeFromCart(productId);
@@ -175,7 +186,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      await axios.put(`http://localhost:8070/api/cart/${cartItem.id}`, { quantity });
+      await axios.put(`http://localhost:8070/api/cart/${cartItem.cartItemId}`, { quantity });
       setCart(prevCart =>
         prevCart.map(item =>
           item.id === productId ? { ...item, quantity } : item
@@ -187,7 +198,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // ✅ Clear cart
-  const clearCart = () => {
+  const clearCart = async () => {
+    if (!user?.id) return;
+    
+    try {
+      // Clear cart in backend
+      await axios.delete(`http://localhost:8070/api/cart/user/${user.id}/clear`);
+      console.log('Cart cleared in backend');
+    } catch (error) {
+      console.error('Error clearing cart in backend:', error);
+      // Continue with local clearing even if backend fails
+    }
+    
+    // Clear local cart state
     setCart([]);
   };
 

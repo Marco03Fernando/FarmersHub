@@ -34,6 +34,12 @@ interface CustomerInfo {
   email: string;
 }
 
+interface Customer {
+  _id: string;
+  fullName: string;
+  email: string;
+}
+
 interface Order {
   _id: string;
   date: string;
@@ -42,6 +48,7 @@ interface Order {
   status: string;
   paymentStatus: "paid" | "unpaid";
   customerInfo: CustomerInfo;
+  customerId: Customer; // ✅ Populated customer data
 }
 
 const getStatusIcon = (status: string) => {
@@ -139,6 +146,26 @@ const Orders = () => {
     }
   };
 
+  const updatePaymentStatus = async (orderId: string, newPaymentStatus: "paid" | "unpaid") => {
+    try {
+      await axios.put(`http://localhost:8070/api/cusOrders/${orderId}`, {
+        paymentStatus: newPaymentStatus,
+      });
+      toast({
+        title: "Success",
+        description: `Payment status updated to ${newPaymentStatus}`,
+      });
+      fetchOrders();
+    } catch (error) {
+      console.error(error);
+      toast({
+        title: "Error",
+        description: "Failed to update payment status",
+        variant: "destructive",
+      });
+    }
+  };
+
   const downloadBill = (orderId: string) => {
     window.open(`http://localhost:8070/api/cusOrders/${orderId}/bill`, "_blank");
   };
@@ -190,9 +217,9 @@ const Orders = () => {
                   <td className="px-3 py-2 font-mono">#{order._id}</td>
                   <td className="px-3 py-2">{order.date}</td>
                   <td className="px-3 py-2">
-                    {order.customerInfo.name} <br />
+                    {order.customerId?.fullName || order.customerInfo.name} <br />
                     <span className="text-xs text-muted-foreground">
-                      {order.customerInfo.email}
+                      {order.customerId?.email || order.customerInfo.email}
                     </span>
                   </td>
                   <td className="px-3 py-2 flex items-center space-x-1">
@@ -202,16 +229,29 @@ const Orders = () => {
                     </Badge>
                   </td>
                   <td className="px-3 py-2">
-                    <Badge
-                      variant={order.paymentStatus === "paid" ? "default" : "destructive"}
-                      className={
-                        order.paymentStatus === "paid"
-                          ? "bg-green-100 text-green-700"
-                          : ""
-                      }
-                    >
-                      {order.paymentStatus === "paid" ? "Paid" : "Unpaid"}
-                    </Badge>
+                    <div className="flex items-center space-x-2">
+                      <Badge
+                        variant={order.paymentStatus === "paid" ? "default" : "destructive"}
+                        className={
+                          order.paymentStatus === "paid"
+                            ? "bg-green-100 text-green-700"
+                            : ""
+                        }
+                      >
+                        {order.paymentStatus === "paid" ? "Paid" : "Unpaid"}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => updatePaymentStatus(
+                          order._id, 
+                          order.paymentStatus === "paid" ? "unpaid" : "paid"
+                        )}
+                      >
+                        {order.paymentStatus === "paid" ? "Mark Unpaid" : "Mark Paid"}
+                      </Button>
+                    </div>
                   </td>
                   <td className="px-3 py-2 font-semibold text-accent">
                     Rs. {order.total.toFixed(2)}
@@ -261,7 +301,7 @@ const Orders = () => {
         <DialogContent className="bg-card border-border max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              Order #{selectedOrder?._id} - {selectedOrder?.customerInfo.name}
+              Order #{selectedOrder?._id} - {selectedOrder?.customerId?.fullName || selectedOrder?.customerInfo.name}
             </DialogTitle>
           </DialogHeader>
 
@@ -269,8 +309,8 @@ const Orders = () => {
             <div className="space-y-4">
               <div>
                 <h3 className="font-semibold">Customer Info</h3>
-                <p>{selectedOrder.customerInfo.name}</p>
-                <p>{selectedOrder.customerInfo.email}</p>
+                <p>{selectedOrder.customerId?.fullName || selectedOrder.customerInfo.name}</p>
+                <p>{selectedOrder.customerId?.email || selectedOrder.customerInfo.email}</p>
                 <p>{selectedOrder.customerInfo.phone}</p>
                 <p>{selectedOrder.customerInfo.address}</p>
               </div>

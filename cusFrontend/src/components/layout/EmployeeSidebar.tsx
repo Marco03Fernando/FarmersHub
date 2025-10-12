@@ -153,3 +153,5 @@ export function AppSidebar() {
     </div>
   );
 }
+
+export { AppSidebar as EmployeeSidebar };

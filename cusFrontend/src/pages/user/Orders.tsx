@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
 interface OrderItem {
@@ -36,8 +38,6 @@ interface Order {
   paymentStatus: string;   // ✅ added
   customerInfo: CustomerInfo;
 }
-
-const TEST_USER_ID = "68d75d33566c5aa39dbd99b4"; // Hardcoded user ID for now
 
 const getStatusIcon = (status: string) => {
   switch (status) {
@@ -83,35 +83,73 @@ const formatStatus = (status: string) =>
 
 const Orders = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [showRefundDialog, setShowRefundDialog] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [refundMessage, setRefundMessage] = useState("");
   const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
+  const [existingRefunds, setExistingRefunds] = useState<{[orderId: string]: boolean}>({});
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!user) {
+      navigate('/auth/login');
+      return;
+    }
+  }, [user, navigate]);
 
   const fetchOrders = async () => {
+    if (!user?.id) return;
+    
     try {
       setLoading(true);
-      const res = await axios.get(`http://localhost:8070/api/cusOrders/user/${TEST_USER_ID}`);
+      const res = await axios.get(`http://localhost:8070/api/cusOrders/user/${user.id}`);
       if (res.data.success) {
-        setOrders(res.data.data);
+        setOrders(res.data.data || []);
+      } else {
+        // If no orders found, set empty array instead of showing error
+        setOrders([]);
+      }
+    } catch (error: any) {
+      console.error(error);
+      // Check if it's a 404 (no orders found) - this is normal for new users
+      if (error.response?.status === 404) {
+        setOrders([]);
       } else {
         toast({
-          title: "Error",
-          description: res.data.message || "Failed to fetch orders",
+          title: "Server Error",
+          description: "Failed to fetch orders. Try again later.",
           variant: "destructive",
         });
       }
-    } catch (error) {
-      console.error(error);
-      toast({
-        title: "Server Error",
-        description: "Failed to fetch orders. Try again later.",
-        variant: "destructive",
-      });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchExistingRefunds = async () => {
+    if (!user?.id) return;
+    
+    try {
+      const res = await axios.get(`http://localhost:8070/api/refunds/customer/${user.id}`);
+      if (res.data.success && res.data.data) {
+        // Create a map of order IDs that have refunds
+        const refundMap: {[orderId: string]: boolean} = {};
+        res.data.data.forEach((refund: any) => {
+          if (refund.orderId) {
+            // Handle both populated and string order IDs
+            const orderIdStr = typeof refund.orderId === 'object' ? refund.orderId._id : refund.orderId;
+            refundMap[orderIdStr] = true;
+          }
+        });
+        setExistingRefunds(refundMap);
+      }
+    } catch (error: any) {
+      console.error('Error fetching existing refunds:', error);
+      // Don't show error to user, just log it
     }
   };
 
@@ -151,7 +189,7 @@ const Orders = () => {
       
       const refundData = {
         orderId: selectedOrder._id,
-        customerId: TEST_USER_ID,
+        customerId: user?.id,
         amount: selectedOrder.total,
         message: refundMessage.trim(),
         orderDetails: {
@@ -172,6 +210,8 @@ const Orders = () => {
         setShowRefundDialog(false);
         setRefundMessage("");
         setSelectedOrder(null);
+        // Refresh existing refunds to update button visibility
+        fetchExistingRefunds();
       } else {
         throw new Error(response.data?.message || "Failed to submit refund request");
       }
@@ -199,16 +239,32 @@ const Orders = () => {
     }
   };
 
-  useEffect(() => { fetchOrders(); }, []);
+  useEffect(() => {
+    if (user) {
+      fetchOrders();
+      fetchExistingRefunds();
+    }
+  }, [user]);
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-primary text-lg">Loading orders...</div>;
   if (orders.length === 0)
     return (
       <div className="min-h-screen bg-gradient-nature">
-        <div className="container mx-auto px-4 py-8 text-center py-12">
-          <Package className="h-24 w-24 text-muted-foreground mx-auto mb-6" />
-          <h2 className="text-3xl font-bold text-primary mb-4">No Orders Yet</h2>
-          <p className="text-lg text-muted-foreground">You haven't placed any orders yet. Start shopping to see your orders here.</p>
+        <div className="container mx-auto px-4 py-8">
+          <div className="text-center py-12">
+            <Package className="h-24 w-24 text-muted-foreground mx-auto mb-6" />
+            <h2 className="text-3xl font-bold text-primary mb-4">No Orders Yet</h2>
+            <p className="text-lg text-muted-foreground mb-8">
+              You haven't placed any orders yet. Start shopping to see your orders here.
+            </p>
+            <Button 
+              size="lg" 
+              onClick={() => navigate('/marketplace')}
+              className="bg-primary hover:bg-primary/90"
+            >
+              Continue Shopping
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -277,7 +333,7 @@ const Orders = () => {
                 <Trash2 className="h-4 w-4" /><span className="text-sm font-medium">Cancel</span>
               </button>
             )}
-            {order.paymentStatus === 'paid' && (
+            {order.status === 'completed' && !existingRefunds[order._id] && (
               <button
                 className="flex items-center space-x-1 text-orange-500 hover:text-orange-700"
                 onClick={() => {
@@ -288,6 +344,9 @@ const Orders = () => {
               >
                 <RefreshCw className="h-4 w-4" /><span className="text-sm font-medium">Refund</span>
               </button>
+            )}
+            {order.status === 'completed' && existingRefunds[order._id] && (
+              <span className="text-xs text-muted-foreground">Refund Requested</span>
             )}
             <button
               className="flex items-center space-x-1 text-blue-500 hover:text-blue-700"

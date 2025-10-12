@@ -53,7 +53,7 @@ const AdminRefunds = () => {
         body: JSON.stringify({
           status,
           adminResponse: adminResponse.trim(),
-          adminId: 'admin-id'
+          adminId: 'admin' // TODO: Replace with actual admin ID when auth is implemented
         })
       });
 
@@ -155,7 +155,7 @@ const AdminRefunds = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Order ID</TableHead>
-                  <TableHead>Customer ID</TableHead>
+                  <TableHead>Customer</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Date</TableHead>
@@ -168,8 +168,15 @@ const AdminRefunds = () => {
                     <TableCell className="font-mono text-xs">
                       {refund.orderId?._id?.substring(0, 8) || refund.orderId?.substring(0, 8) || 'N/A'}...
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {refund.customerId?._id?.substring(0, 8) || refund.customerId?.substring(0, 8) || 'N/A'}...
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">
+                          {refund.customerId?.fullName || 'Unknown Customer'}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {refund.customerId?.email || 'No email'}
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="font-semibold">
                       Rs. {refund.amount.toFixed(2)}

@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 import axios from 'axios';
 
@@ -36,6 +37,7 @@ const CottageBooking = () => {
   const { cottageId } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const [cottage, setCottage] = useState<Cottage | null>(null);
   const [bookedDates, setBookedDates] = useState<Date[]>([]);
@@ -125,7 +127,17 @@ const CottageBooking = () => {
     setIsProcessing(true);
 
     try {
+      if (!user?.id) {
+        toast({ 
+          title: "Authentication Error", 
+          description: "Please login to make a booking.", 
+          variant: "destructive" 
+        });
+        return;
+      }
+
       const res = await axios.post("http://localhost:8070/api/bookings", {
+        userId: user.id,
         cottageId: cottage._id,
         checkIn,
         checkOut,

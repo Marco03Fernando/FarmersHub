@@ -193,6 +193,71 @@ const loginEmployee = async (req, res) => {
   }
 };
 
+// ✅ PUT /api/employee/profile - Update own profile (for logged-in employee)
+const updateEmployeeProfile = async (req, res) => {
+  try {
+    const { name, email, currentPassword, newPassword } = req.body;
+    const employeeId = req.employee.id || req.employee._id;
+
+    console.log('Profile update request for employee:', employeeId);
+    console.log('Request body:', { name, email, hasCurrentPassword: !!currentPassword, hasNewPassword: !!newPassword });
+
+    // Find the employee
+    const employee = await Employee.findById(employeeId);
+    if (!employee) {
+      return res.status(404).json({ message: "Employee not found" });
+    }
+
+    // If updating password, verify current password first
+    if (currentPassword && newPassword) {
+      const user = await User.findOne({ email: employee.email }).select('+password');
+      if (!user) {
+        return res.status(404).json({ message: "User account not found" });
+      }
+
+      const isMatch = await user.matchPassword(currentPassword);
+      if (!isMatch) {
+        return res.status(400).json({ message: "Current password is incorrect" });
+      }
+
+      // Update password in User model
+      user.password = newPassword; // Pre-save hook will hash it
+      await user.save();
+      console.log('Password updated for user:', user.email);
+    }
+
+    // Update employee profile
+    if (name) employee.name = name;
+    if (email && email !== employee.email) {
+      // If email is changing, update the User model too
+      const user = await User.findOne({ email: employee.email });
+      if (user) {
+        user.email = email;
+        await user.save();
+      }
+      employee.email = email;
+    }
+
+    await employee.save();
+    console.log('Employee profile updated:', employee._id);
+
+    res.json({
+      success: true,
+      message: "Profile updated successfully",
+      employee: {
+        id: employee._id.toString(),
+        name: employee.name,
+        email: employee.email,
+        role: employee.role,
+        status: employee.status,
+      }
+    });
+  } catch (err) {
+    console.error('Profile update error:', err);
+    res.status(400).json({ message: "Error updating profile", error: err.message });
+  }
+};
+
 // ✅ GET /api/employees/:id/salary - Calculate salary for specific employee
 const getEmployeeSalary = async (req, res) => {
   try {
@@ -289,5 +354,6 @@ module.exports = {
   updateEmployee,
   deleteEmployee,
   loginEmployee,
+  updateEmployeeProfile,
   getEmployeeSalary
 };

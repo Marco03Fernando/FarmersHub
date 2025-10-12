@@ -1,16 +1,20 @@
 const CartItem = require("../../models/Customer/Cart");
 
-// Hardcoded userId for testing (remove this once user authentication is set up)
-const TEST_USER_ID = "68d75d33566c5aa39dbd99b4";  // Replace with any valid user ID from your database
-
 // Add an item to the cart
 const addToCart = async (req, res) => {
   try {
-    const { productId, quantity } = req.body;
-    //const userId = req.user.id; // Assuming user is authenticated
-
-    // Using the hardcoded userId for testing
-    const userId = TEST_USER_ID;
+    console.log('Add to cart request:', req.body);
+    const { productId, quantity, userId } = req.body;
+    
+    if (!userId) {
+      console.log('Missing userId in request');
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
+    
+    if (!productId) {
+      console.log('Missing productId in request');
+      return res.status(400).json({ success: false, message: "Product ID is required" });
+    }
 
     // Check if the user already has this product in their cart
     const existingCartItem = await CartItem.findOne({ userId, productId });
@@ -79,11 +83,15 @@ const removeFromCart = async (req, res) => {
 // Get all items in the user's cart
 const getCartItems = async (req, res) => {
   try {
-    const userId = TEST_USER_ID; // Use the logged-in user's ID (remove hardcoded ID once authentication is done)
+    const { userId } = req.params;
+    
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
 
-    const cartItems = await CartItem.find({ userId }).populate("productId");  // You can populate to get product details
+    const cartItems = await CartItem.find({ userId }).populate("productId");
     if (cartItems.length === 0) {
-      return res.status(404).json({ success: false, message: "Cart is empty" });
+      return res.status(200).json({ success: true, data: [], message: "Cart is empty" });
     }
 
     res.status(200).json({ success: true, data: cartItems });
@@ -93,4 +101,47 @@ const getCartItems = async (req, res) => {
   }
 };
 
-module.exports = { addToCart, updateCartItem, removeFromCart, getCartItems };
+// Get cart items by user ID (for API route)
+const getCartByUserId = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
+
+    const cartItems = await CartItem.find({ userId }).populate("productId");
+    res.status(200).json({ 
+      success: true, 
+      data: cartItems,
+      message: cartItems.length === 0 ? "Cart is empty" : `Found ${cartItems.length} items`
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// Clear all cart items for a user
+const clearUserCart = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
+
+    const result = await CartItem.deleteMany({ userId });
+    
+    res.status(200).json({ 
+      success: true, 
+      message: `Cart cleared successfully. Removed ${result.deletedCount} items.`,
+      deletedCount: result.deletedCount
+    });
+  } catch (error) {
+    console.error('Error clearing cart:', error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+module.exports = { addToCart, updateCartItem, removeFromCart, getCartItems, getCartByUserId, clearUserCart };

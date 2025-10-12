@@ -1,17 +1,14 @@
 const Booking = require('../../models/Customer/CottageBooking');
-const Cottage = require('../../models/Admin/Cottage');  // Assuming you have a Cottage model
-
-// Hardcoded userId for testing (remove this once user authentication is set up)
-const TEST_USER_ID = "68d75d33566c5aa39dbd99b4";  // Replace with any valid user ID from your database
+const Cottage = require('../../models/Admin/Cottage');
 
 // Create a new booking
 const createBooking = async (req, res) => {
   try {
-    const { cottageId, checkIn, checkOut, guests, totalAmount } = req.body;
-    //const userId = req.user.id; // Assuming user is authenticated
+    const { cottageId, checkIn, checkOut, guests, totalAmount, userId } = req.body;
 
-    // Using the hardcoded userId for testing
-    const userId = TEST_USER_ID;
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
+    }
 
     // Convert checkIn and checkOut to Date objects
     const checkInDate = new Date(checkIn);
@@ -78,16 +75,14 @@ const createBooking = async (req, res) => {
 // Get all bookings for a user
 const getBookings = async (req, res) => {
   try {
-    //const userId = req.user.id; // Assuming user is authenticated
+    const { userId } = req.params;
 
-    // Using the hardcoded userId for testing
-    const userId = TEST_USER_ID;
-
-    const bookings = await Booking.find({ userId }).populate('cottageId');
-    if (bookings.length === 0) {
-      return res.status(404).json({ success: false, message: "No bookings found" });
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "User ID is required" });
     }
 
+    const bookings = await Booking.find({ userId }).populate('cottageId');
+    // Return empty array if no bookings found - this is not an error
     res.status(200).json({ success: true, data: bookings });
   } catch (error) {
     console.error(error);
@@ -115,7 +110,9 @@ const getBookingsByCottage = async (req, res) => {
 
 const getAllBookings = async (req, res) => {
   try {
-    const bookings = await Booking.find().populate("cottageId"); // 🔥 only populate cottage
+    const bookings = await Booking.find()
+      .populate("cottageId")
+      .populate("userId", "fullName email"); // Populate customer data
     res.status(200).json({ success: true, data: bookings });
   } catch (error) {
     console.error("Error fetching all bookings:", error);
