@@ -99,6 +99,12 @@ const menuSections = [
     icon: FileBarChart,
     isSubTopic: true,
   },
+  {
+    title: "Reports",
+    url: "/admin/dashboard/customer-reports",
+    icon: FileBarChart,
+    isSubTopic: true,
+  },
   
   // Employee Management Section
   {

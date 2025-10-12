@@ -53,6 +53,7 @@ import CottageBookings from "./pages/admin/CottageBookings";
 import AdminCottages from "./pages/admin/Cottages";
 import AdminRefunds from "./pages/admin/Refunds";
 import Reports from "./pages/admin/Reports";
+import CustomerReports from "./pages/admin/CustomerReports";
 import Yields from "./pages/admin/Yields";
 import AdminNotFound from "./pages/admin/NotFound";
 import AdminOrders from "./pages/admin/Orders";
@@ -190,6 +191,7 @@ function AppRoutes() {
           <Route path="orders" element={<AdminOrders />} />
           <Route path="profile" element={<AdminProfile />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="customer-reports" element={<CustomerReports />} />
         </Route>
       )}
 
